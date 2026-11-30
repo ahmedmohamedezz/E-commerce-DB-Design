@@ -48,7 +48,7 @@ CREATE TABLE Orders (
 );
 
 
-CREATE TABLE Order_details (
+CREATE TABLE Order_Details (
   order_detail_id BIGSERIAL PRIMARY KEY,
   order_id BIGINT NOT NULL,
   product_id INTEGER NOT NULL,
@@ -103,13 +103,13 @@ WHERE order_date = :date  -- we may use a range query
 
 ```sql
 SELECT Product.name as top_selling_product
-FROM Order_details JOIN Product
-  ON Order_details.product_id = Product.product_id
+FROM Order_Details JOIN Product
+  ON Order_Details.product_id = Product.product_id
 JOIN Orders
-  ON Order_details.order_id = Orders.order_id
+  ON Order_Details.order_id = Orders.order_id
 WHERE EXTRACT(MONTH FROM Orders.order_date) = :month
 GROUP BY Product.product_id
-ORDER BY SUM(Order_details.quantity) DESC
+ORDER BY SUM(Order_Details.quantity) DESC
 LIMIT :limit
 ```
 
@@ -136,7 +136,7 @@ HAVING SUM(o.total_amount) > 500
 
 - Write a SQL query to search for all **products** with the word "camera" in either the product name or description.
 
-#### Approach 1: Using Like
+#### Approach 1 (Bad): Using Like
 
 ```sql
 SELECT product_id, name, description, price
@@ -150,36 +150,124 @@ WHERE name LIKE '%camera%' OR description LIKE '%camera%'
   - may include word trimming, ...etc
   - may build an inverted index to use instead of a full table scan
 
-- maybe postgreSQL is an exception having the GIN index support.
+> full-text search is a technique that let's you process strings, chuncks of text efficiently, it's not about performance, but efficiency & validity
 
-#### Approach 2: Using Full-Text Search
+- along with using full-text search, we usually need to use indices to speedup the search
+
+#### Approach 2 (Good): Using Full-Text Search with GIN-Index (PG)
+
+> note that FTS is case in-sensitive by default
 
 ```sql
 -- first create the index
+CREATE INDEX idx_product_name_fts ON Product
+USING GIN (to_tsvector('english', name));
+
+-- note: description is nullable
+CREATE INDEX idx_product_description_fts ON Product
+USING GIN (to_tsvector('english', COALESCE(description, '')));
+
 
 -- then, use it
+SELECT product_id, name, description, price
+FROM Product
+WHERE 
+  to_tsvector('english', name) @@ to_tsquery('english', 'camera')
+OR 
+  to_tsvector('english', COALESCE(description, '')) @@ to_tsquery('english', 'camera');
 ```
 
 ---
 
-- design a query to suggest popular products in the same category for the same author, excluding the Purchsed product from the recommendations?
+- design a query to suggest popular products in the same category for the same author, excluding the purchsed/viewed product from the recommendations?
 
 ```java
 -- sample code
-List<Product> suggestPopularProducts(Long vendorId, Long categoryId, Long productId);
+List<Product> suggestPopularProducts(Long customerId);
 ```
 
 ```sql
-SELECT p.product_id, p.name
-FROM Product p JOIN Order_details od ON p.product_id = od.product_id
-    JOIN Orders o ON od.order_id = o.order_id
+SELECT p.product_id, p.name, p.category
+FROM Product p 
 WHERE
-    p.vendor_id = :vendor_id                    -- same author
-    AND p.category_id = :category_id            -- same category
-    AND p.product_id != :product_id             -- exclude the Purchsed product
-GROUP BY p.product_id, p.name
-HAVING COUNT(od.order_id) >= 1000               -- popular products criteria (sold at least a 1000 times)
-ORDER BY COUNT(od.order_id) DESC
+    p.category = (
+      SELECT category
+      FROM Product
+      WHERE product_id in (
+        SELECT product_id FROM SaleHistory WHERE customer_id = :customerId
+      )
+    )
+AND
+    p.vendor = (
+      SELECT vendor
+      FROM Product
+      WHERE product_id in (
+        SELECT product_id FROM SaleHistory WHERE customer_id = :customerId
+      )
+    )
+AND
+    p.product_id NOT IN (
+        SELECT product_id FROM SaleHistory WHERE customer_id = :customerId
+    )
+```
+
+- each of the subqueries will be executed using FK index in the product table
+
+## Utilities
+
+- Trigger that inserts a sale history upon order insertion
+
+> note that `Order` must be inserted before `Order_Details` (FK constraint), so the trigger should be on the details line, not the order itself
+
+```sql
+CREATE OR REPLACE FUNCTION add_sale_history()
+RETURNS TRIGGER AS $$
+BEGIN
+  INSERT INTO SaleHistory (order_id, product_id, sale_date, qty, total_amount)
+  SELECT O.order_id, NEW.product_it, O.order_date, NEW.quantity, NEW.total_amount
+  FROM Orders O
+  WHERE O.order_id = NEW.order_id;
+
+  RETURN NEW;
+END;
+$$ LANGAUGE plpgsql;
+
+CREATE TRIGGER trg_order_details_sale_history
+AFTER INSERT ON Order_Details
+FOR EACH ROW
+EXECUTE FUNCTION add_sale_history()
+```
+
+## Locking
+
+- transaction to lock the `quantity` of specific product from being updated
+
+> note that PostgreSQL doesn't have a single cell lock, the smallest resource to be locked is a **row**. so both of the following trx do the same thing
+
+```sql
+BEGIN;
+
+SELECT quantity
+FROM Product
+WHERE product_id = :productId
+FOR UPDATE;
+
+-- at this point, no other trx can update the quantity
+COMMIT;
+```
+
+- transaction to lock the a whole record of specific product from being updated
+
+```sql
+BEGIN;
+
+SELECT *
+FROM Product
+WHERE product_id = :productId
+FOR UPDATE;
+
+-- at this point, no other trx can update that row
+COMMIT;
 ```
 
 ## Questions
