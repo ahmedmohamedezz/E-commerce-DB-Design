@@ -132,9 +132,11 @@ HAVING SUM(o.total_amount) > 500
 
 ---
 
+### Products With Camera in Name or Description
+
 - Write a SQL query to search for all **products** with the word "camera" in either the product name or description.
 
-> note that using `LIKE` operator is a bad practice as it's a performance killer, and prevent using indexes if any
+#### Approach 1: Using Like
 
 ```sql
 SELECT product_id, name, description, price
@@ -142,11 +144,21 @@ FROM Product
 WHERE name LIKE '%camera%' OR description LIKE '%camera%'
 ```
 
+> note that using `LIKE` operator is a bad practice as it's a performance killer, and prevent using indexes if any
+
 - other techniques maybe used as vector search (aka full-text search)
   - may include word trimming, ...etc
   - may build an inverted index to use instead of a full table scan
 
 - maybe postgreSQL is an exception having the GIN index support.
+
+#### Approach 2: Using Full-Text Search
+
+```sql
+-- first create the index
+
+-- then, use it
+```
 
 ---
 
