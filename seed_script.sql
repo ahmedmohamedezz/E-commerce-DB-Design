@@ -22,9 +22,27 @@ LANGUAGE plpgsql
 AS $$
 DECLARE
     v_names TEXT[] := ARRAY[
-        'Electronics', 'Books', 'Clothing', 'Home & Kitchen', 'Toys',
-        'Sports & Outdoors', 'Beauty', 'Automotive', 'Garden', 'Groceries'
-    ];
+	    'Electronics', 'Books', 'Clothing', 'Home & Kitchen', 'Toys',
+	    'Sports & Outdoors', 'Beauty', 'Automotive', 'Garden', 'Groceries',
+	    'Health & Wellness', 'Pet Supplies', 'Office Supplies', 'Baby & Toddler', 'Jewelry',
+	    'Watches', 'Shoes & Footwear', 'Handbags & Wallets', 'Luggage & Travel Gear', 'Musical Instruments',
+	    'Video Games', 'Movies & TV', 'Music & Vinyl', 'Arts & Crafts', 'Sewing & Fabric',
+	    'Tools & Home Improvement', 'Industrial & Scientific', 'Furniture', 'Bedding & Linens', 'Bath & Towels',
+	    'Home Decor', 'Lighting', 'Storage & Organization', 'Appliances', 'Smart Home',
+	    'Computers & Laptops', 'Computer Components', 'Networking & Wi-Fi', 'Software', 'Cell Phones & Accessories',
+	    'Cameras & Photography', 'Audio & Headphones', 'Televisions & Home Theater', 'Wearable Technology', 'Drones & RC',
+	    'Collectibles & Fine Art', 'Antiques', 'Board Games & Puzzles', 'Party Supplies', 'Gift Cards',
+	    'Personal Care', 'Skin Care', 'Hair Care', 'Makeup & Cosmetics', 'Fragrances & Perfumes',
+	    'Vitamins & Supplements', 'Medical Supplies', 'Fitness & Exercise', 'Camping & Hiking', 'Cycling',
+	    'Fishing & Hunting', 'Water Sports', 'Winter Sports', 'Team Sports', 'Golf',
+	    'Car Parts & Accessories', 'Motorcycle & Powersports', 'Tires & Wheels', 'Car Care & Detailing', 'RV & Marine',
+	    'Patio & Outdoor Living', 'Pools & Hot Tubs', 'Grills & Outdoor Cooking', 'Plants & Seeds', 'Lawn Care',
+	    'Beverages', 'Coffee & Tea', 'Snacks & Candy', 'Bakery & Bread', 'Dairy & Eggs',
+	    'Meat & Seafood', 'Produce', 'Frozen Foods', 'Pantry Staples', 'Gourmet & Specialty Food',
+	    'Wine, Beer & Spirits', 'Stationery & Paper', 'School Supplies', 'Printers & Ink', 'Safety & Security',
+	    'Cleaning & Household', 'Laundry Supplies', 'Hardware & Fasteners', 'Plumbing', 'Electrical',
+	    'Costumes & Cosplay', 'Maternity', 'Eyewear & Sunglasses', 'Subscription Boxes', 'Digital Content'
+	];
     i INTEGER;
 BEGIN
     FOR i IN 1..p_rows LOOP
